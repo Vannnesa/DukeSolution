@@ -12,3 +12,11 @@ dist/
 
 # Built locally from squares_test.c for whichever platform you are on.
 squares_test.o
+read-matrix.o
+
+# Built locally from the recovered .c files for whichever platform you are on.
+isPrime-correct
+isPrime-broken1
+isPrime-broken2
+isPrime-broken3
+isPrime-broken4

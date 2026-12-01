@@ -131,11 +131,18 @@ whatever machine the student is on.
 | field | meaning |
 |---|---|
 | `source` | C source, relative to the assignment directory (from the template). |
-| `output` | Object file to produce, relative to the assignment directory. |
+| `output` | File to produce, relative to the assignment directory. |
+| `kind` | `object` compiles with `-c`; `executable` links a runnable program. Defaults from the output name: `.o` means object, anything else executable. |
 | `flags` | Compiler flags; default `-std=gnu99 -Wall`. |
 | `compiler` | Defaults to `build.compiler`, then `$CC`, then `cc`. |
 
-The object is built when the assignment is first created, so it is already
+Two assignments use this. `05_squares` produces `squares_test.o` from
+`squares_test.c`. `08_testing` produces five runnable programs —
+`isPrime-correct` and `isPrime-broken1` … `isPrime-broken4` — from recovered C
+source, because the course shipped them as Linux binaries and the README tells
+the student to run them.
+
+The file is built when the assignment is first created, so it is already
 there when the student opens the folder, and again before grading if it is
 missing, older than its source, or in a foreign object format — the last case
 catches a workspace created before this existed, where a Linux `.o` would still

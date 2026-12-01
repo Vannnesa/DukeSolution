@@ -161,3 +161,114 @@ describe("05_squares end to end", () => {
     expect(config.providedObjects?.[0]?.output).toBe("squares_test.o");
   });
 });
+
+describe("08_testing: recovered isPrime programs", () => {
+  const repo = path.join(import.meta.dir, "..");
+
+  test("the template carries source, not the course's Linux binaries", () => {
+    const tpl = path.join(repo, "data", "templates", "08_testing");
+    for (const name of ["isPrime-correct", "isPrime-broken1", "isPrime-broken2", "isPrime-broken3", "isPrime-broken4"]) {
+      expect(existsSync(path.join(tpl, `${name}.c`))).toBe(true);
+      // The ELF executables must be gone; grade builds them from the source.
+      expect(existsSync(path.join(tpl, name))).toBe(false);
+    }
+  });
+
+  test("the config declares all five as executables", async () => {
+    const cfg = JSON.parse(
+      await readFile(path.join(repo, "data", "configs", "08_testing.json"), "utf8"),
+    );
+    expect(cfg.providedObjects).toHaveLength(5);
+    for (const entry of cfg.providedObjects) {
+      expect(entry.kind).toBe("executable");
+      expect(entry.output.endsWith(".o")).toBe(false);
+    }
+  });
+
+  test("recovered sources reproduce the exact strings, typo included", async () => {
+    const tpl = path.join(repo, "data", "templates", "08_testing");
+    const correct = await readFile(path.join(tpl, "isPrime-correct.c"), "utf8");
+    expect(correct).toContain("Please provide exactly one number to test for primailty");
+    expect(correct).toContain("Ooops, %s does not seem to be a number!");
+    expect(correct).toContain('"%ld is prime\\n"');
+    expect(correct).toContain('"%ld is not prime\\n"');
+
+    // broken3 is the only one whose unparsable-argument message differs.
+    // Check the MESSAGE macro, not the file: the comment above it explains the
+    // difference and therefore legitimately mentions "Ooops".
+    const broken3 = await readFile(path.join(tpl, "isPrime-broken3.c"), "utf8");
+    expect(broken3).toContain('#define MESSAGE "%s is not prime\\n"');
+    expect(broken3).not.toContain('#define MESSAGE "Ooops');
+
+    const broken1 = await readFile(path.join(tpl, "isPrime-broken1.c"), "utf8");
+    expect(broken1).toContain('#define MESSAGE "Ooops, %s does not seem to be a number!\\n"');
+  });
+
+  test("each answer file targets the bug it is supposed to", async () => {
+    // Build all five into a temp dir and check the disagreements directly.
+    const { mkdtemp } = await import("node:fs/promises");
+    const dir = await mkdtemp(path.join(tmpdir(), "isprime-"));
+    try {
+      const tpl = path.join(repo, "data", "templates", "08_testing");
+      for (const name of ["isPrime-correct", "isPrime-broken1", "isPrime-broken2", "isPrime-broken3"]) {
+        const r = await Bun.$`cc -std=gnu99 -Wall -o ${path.join(dir, name)} ${path.join(tpl, `${name}.c`)}`.quiet().nothrow();
+        expect(r.exitCode).toBe(0);
+      }
+      const run = async (prog: string, arg: string) => {
+        const r = await Bun.$`${path.join(dir, prog)} ${arg}`.quiet().nothrow();
+        return r.stdout.toString();
+      };
+      // input.1 = 1 exposes broken1
+      expect(await run("isPrime-broken1", "1")).not.toBe(await run("isPrime-correct", "1"));
+      // input.2 = 101 exposes broken2
+      expect(await run("isPrime-broken2", "101")).not.toBe(await run("isPrime-correct", "101"));
+      // input.3 = 7.0 exposes broken3
+      expect(await run("isPrime-broken3", "7.0")).not.toBe(await run("isPrime-correct", "7.0"));
+      // and 101 really is prime, so broken2 is the odd one out
+      expect(await run("isPrime-correct", "101")).toContain("is prime");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("20_rot_matrix: recovered read-matrix driver", () => {
+  const repo = path.join(import.meta.dir, "..");
+
+  test("the template carries source, and the config builds the object", async () => {
+    const tpl = path.join(repo, "data", "templates", "20_rot_matrix");
+    expect(existsSync(path.join(tpl, "read-matrix.c"))).toBe(true);
+    expect(existsSync(path.join(tpl, "read-matrix.o"))).toBe(false);
+
+    const cfg = JSON.parse(
+      await readFile(path.join(repo, "data", "configs", "20_rot_matrix.json"), "utf8"),
+    );
+    expect(cfg.providedObjects?.[0]?.source).toBe("read-matrix.c");
+    expect(cfg.providedObjects?.[0]?.output).toBe("read-matrix.o");
+    expect(cfg.providedObjects?.[0]?.kind).toBe("object");
+  });
+
+  test("building it and running against sample.txt reproduces sample.out", async () => {
+    const { mkdtemp } = await import("node:fs/promises");
+    const dir = await mkdtemp(path.join(tmpdir(), "rotmatrix-"));
+    try {
+      const tpl = path.join(repo, "data", "templates", "20_rot_matrix");
+      const ref = path.join(repo, "data", "reference", "20_rot_matrix", "rotate.c");
+      const source = existsSync(ref) ? ref : path.join(repo, "upstream", "20_rot_matrix", "rotate.c");
+      if (!existsSync(source)) return; // reference not available in this checkout
+
+      const exe = path.join(dir, "rotate-matrix");
+      const build = await Bun.$`cc -std=gnu99 -o ${exe} ${source} ${path.join(tpl, "read-matrix.c")}`
+        .quiet()
+        .nothrow();
+      expect(build.exitCode).toBe(0);
+
+      const run = await Bun.$`${exe} ${path.join(tpl, "sample.txt")}`.quiet().nothrow();
+      expect(run.exitCode).toBe(0);
+      const expected = await readFile(path.join(tpl, "sample.out"), "utf8");
+      expect(run.stdout.toString()).toBe(expected);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});

@@ -81,8 +81,14 @@ export interface TestCase {
 export interface ProvidedObject {
   /** C source, relative to the assignment directory (from the template). */
   source: string;
-  /** Object file to produce, relative to the assignment directory. */
+  /** File to produce, relative to the assignment directory. */
   output: string;
+  /**
+   * What to produce. `object` compiles with `-c` and leaves linking to the
+   * caller; `executable` links a runnable program. Defaults from the output
+   * name: something ending in `.o` is an object, anything else an executable.
+   */
+  kind?: "object" | "executable";
   /** Compiler flags; defaults to `-std=gnu99 -Wall`. */
   flags?: string[];
   /** Compiler to use; defaults to the assignment's `build.compiler` or `cc`. */

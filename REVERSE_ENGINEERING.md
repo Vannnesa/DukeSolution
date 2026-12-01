@@ -423,6 +423,7 @@ README refers to, all of them previously dropped:
 | assignment | restored | why |
 |---|---|---|
 | `05_squares` | `squares_test.c` | README's build command links against `squares_test.o`; the source is shipped and the object is compiled locally |
+| `08_testing` | `isPrime-correct.c`, `isPrime-broken1..4.c` | the course shipped five prebuilt Linux executables and the README tells the student to run them |
 | `06_rect` | `compare.txt` | referenced as the output to compare against |
 | `15_tests_subseq` | `Makefile` | the `next-README` build instructions rely on it |
 | `22_tests_power` | `test-power2.c` | the student's second harness, part of the submission's history |
@@ -433,6 +434,60 @@ README refers to, all of them previously dropped:
 | `c4prj1_deck` | `test-deck.c` | "We have provided test-deck.c" |
 | `c4prj2_input` | `main.c` | the provided main |
 | `c4prj3_finish` | `answers.txt` | "expected probabilities (in provided-tests/answers.txt)" |
+
+`08_testing` needed the same treatment as `05_squares`, and more of it. The
+course shipped the five `isPrime-*` programs as prebuilt Linux x86-64
+executables, and the assignment is *about* running them: the student has to
+find an argument that makes each broken version disagree with the correct one.
+Executables that cannot execute make the assignment impossible.
+
+The five programs were therefore transcribed from the same disassembly used in
+§3 and now ship as `isPrime-correct.c` and `isPrime-broken1.c` … `isPrime-broken4.c`.
+The config declares them as `providedObjects` with `kind: "executable"`, so the
+grader compiles them for the local platform the first time the assignment is
+created.
+
+The transcription preserves the original's strings exactly, including its
+misspelling of "primailty", and each bug is reproduced precisely: `broken1`
+reports 1 as prime, `broken2` calls everything above 100 not prime, `broken3`
+prints `"<arg> is not prime"` instead of the "Ooops" line when the argument does
+not parse, and `broken4` spins forever on a negative argument rather than
+printing anything. Checked on macOS: all four answer files this workspace's
+student submitted — `1`, `101`, `7.0`, `-7` — expose exactly the bug they are
+meant to, and `./isPrime-broken4 -7` hangs as the original does.
+
+### The full binary audit
+
+Every binary in the upstream snapshot was classified, because "delete anything
+compiled" is the wrong rule: several files the course *handed to the student*
+are themselves binaries.
+
+| assignment | binary | who made it | action |
+|---|---|---|---|
+| `05_squares` | `squares_test.o` | course | shipped as `squares_test.c`, compiled locally |
+| `08_testing` | `isPrime-correct`, `isPrime-broken1..4` | course | shipped as `.c`, compiled locally |
+| `20_rot_matrix` | `read-matrix.o` | course | shipped as `read-matrix.c`, compiled locally |
+| `c2prj1_cards` | `deck.o`, `eval.o`, `future.o`, `input.o`, `main.o`, `eval-c4.o`, `deck-c4.o` | course | see below |
+| `c3prj1_deck` | `deck-c4.o`, `eval-c4.o`, `future.o`, `input.o`, `main.o`, `my-test-main.o`, `test-deck.o` | course | see below |
+| `c3prj2_eval` | same plus `test-eval.o` | course | see below |
+| `c2prj2_testing` | `test-eval` | course | kept as-is; the assignment is `unsupported` |
+| everything else | `test`, `poker`, `arrayMax`, `*.o`, … | the student | correctly excluded |
+
+The distinction matters: a file the student compiled is a build product and is
+reproduced by the Makefile, while a file the course compiled is part of the
+assignment and its absence breaks the instructions.
+
+**The capstone objects are the one case left unsolved.** `deck.o`, `eval.o` and
+friends were compiled by the course and no source was ever published. Only the
+student's own later implementations survive (`c3prj1_deck/deck.c`,
+`c3prj2_eval/eval.c`, `c4prj2_input/{future,input,main}.c`), and substituting
+those would quietly change what the assignment provides.
+
+Grading is unaffected, because it builds against its own reconstructed drivers
+rather than the Makefile. What breaks is the student's manual `make` step, so
+those three templates carry a `PLATFORM.md` explaining it. If the teacher's
+objects ever surface, they can be added as `providedObjects` the same way
+`squares_test.o` and `read-matrix.o` now are.
 
 Files deliberately left out, with the reasoning:
 

@@ -116,7 +116,8 @@ export async function ensureProvidedObjects(
     }
 
     const flags = entry.flags ?? ["-std=gnu99", "-Wall"];
-    const cmd = [compiler, ...flags, "-c", "-o", output, source];
+    const kind = entry.kind ?? (entry.output.endsWith(".o") ? "object" : "executable");
+    const cmd = [compiler, ...flags, ...(kind === "object" ? ["-c"] : []), "-o", output, source];
     const result = await runWithTimeout(cmd, {
       cwd: assignmentDir,
       timeoutMs: 60_000,
