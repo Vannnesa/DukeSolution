@@ -429,7 +429,7 @@ async function doRebuild(root: string, args: Args): Promise<number> {
 }
 
 async function doDoctor(): Promise<number> {
-  const rows = await diagnose();
+  const rows = await diagnose(M);
   for (const r of rows) {
     process.stdout.write(`  ${r.ok ? "ok  " : "FAIL"}  ${r.label.padEnd(16)} ${r.detail}\n`);
   }
@@ -522,7 +522,7 @@ async function doGrade(root: string, args: Args): Promise<number> {
   }
 
   await writeGradeTxt(assignmentDir, result);
-  if (!args.quiet) process.stdout.write(`\n${summarize(result)}\n`);
+  if (!args.quiet) process.stdout.write(`\n${summarize(result, M)}\n`);
 
   if (config.type === "unsupported") {
     if (!args.quiet) process.stdout.write(`${M.gradeNotGraded}\n`);
@@ -530,7 +530,7 @@ async function doGrade(root: string, args: Args): Promise<number> {
   }
 
   if (!result.passed) {
-    if (!args.quiet) process.stdout.write(`${M.gradeWrote("grade.txt")} ${M.gradeFixAndRetry}\n`);
+    if (!args.quiet) process.stdout.write(`${M.gradeWrote("grade.txt")}\n${M.gradeFixAndRetry}\n`);
     return 1;
   }
 

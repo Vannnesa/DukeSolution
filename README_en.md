@@ -35,7 +35,7 @@ clone works as-is. Install the dev dependencies only if you want to typecheck.
 
 ```console
 $ cd ~
-$ grade init
+$ grade init -l en
 Workspace ready: /Users/you/duke-homework
 
 Your first assignment is 00_hello/:
@@ -71,17 +71,19 @@ folders through `~` is not useful. Pass a path to choose somewhere else.
 ### Commands
 
 ```
-grade -l en           grade the assignment you're in
-grade init [dir]      set up a workspace and hand out the first assignment
-grade status          what's finished, what's current, what's still locked
-grade list            every assignment and how it's graded
-grade new <id>        copy one assignment into the workspace
-grade rebuild <id>    reset an assignment to its starting state
-grade check           validate the configs
-grade install         put grade on your PATH
-grade uninstall       remove it
-grade doctor          check that everything needed is present
+grade                 -l en   grade the assignment you're in
+grade init [dir]      -l en   set up a workspace and hand out the first assignment
+grade status          -l en   what's finished, what's current, what's still locked
+grade list            -l en   every assignment and how it's graded
+grade new <id>        -l en   copy one assignment into the workspace
+grade rebuild <id>    -l en   reset an assignment to its starting state
+grade check           -l en   validate the configs
+grade install         -l en   put grade on your PATH
+grade uninstall       -l en   remove it
+grade doctor          -l en   check that everything needed is present
 ```
+
+`-l` is required: `en` for English, `zh` for Chinese. Position does not matter.
 
 The language given to `grade init` is recorded in the workspace, so `bun grade`
 and `./grade` inside it do not need `-l` again. The contents of `grade.txt` are
@@ -164,7 +166,7 @@ which is what `data/drivers/` contains.
 If something isn't working:
 
 ```console
-$ grade doctor
+$ grade doctor -l en
   ok    package          /Users/you/DukeSolution
   ok    bun              /opt/homebrew/bin/bun
   ok    C compiler       /usr/bin/cc

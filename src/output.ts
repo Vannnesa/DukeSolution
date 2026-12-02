@@ -48,12 +48,22 @@ export async function writeGradeTxt(dir: string, result: GradeResult): Promise<s
   return file;
 }
 
-/** One-line summary for the terminal, mirroring the original's vocabulary. */
-export function summarize(result: GradeResult): string {
+/**
+ * One-line summary for the terminal.
+ *
+ * Not part of grade.txt, so it follows the `-l` language. The verdict word
+ * itself stays as the original tool used it (PASSED / A / FAILED / NOT GRADED),
+ * because that is the vocabulary the course's transcripts use.
+ */
+export function summarize(result: GradeResult, M?: { summaryOk(v: string): string; summaryFail(v: string, failed: number, total: number, reasons: string): string }): string {
   const failed = result.cases.filter((c) => !c.passed);
-  if (failed.length === 0) return `Overall Grade: ${result.verdict}`;
+  if (failed.length === 0) {
+    return M ? M.summaryOk(result.verdict) : `Overall Grade: ${result.verdict}`;
+  }
   const reasons = [...new Set(failed.map((f) => f.reason ?? "failed"))].join(", ");
-  return `Overall Grade: ${result.verdict} (${failed.length}/${result.cases.length} checks failed: ${reasons})`;
+  return M
+    ? M.summaryFail(result.verdict, failed.length, result.cases.length, reasons)
+    : `Overall Grade: ${result.verdict} (${failed.length}/${result.cases.length} checks failed: ${reasons})`;
 }
 
 /** Assemble a GradeResult from the reported lines and case outcomes. */

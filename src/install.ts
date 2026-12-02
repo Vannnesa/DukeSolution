@@ -15,6 +15,7 @@ import { chmod, mkdir, rm, writeFile } from "node:fs/promises";
 import { existsSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { packageRoot } from "./paths.ts";
+import type { Messages } from "./i18n.ts";
 
 export interface InstallLocation {
   dir: string;
@@ -172,63 +173,60 @@ export interface Diagnostic {
 }
 
 /** `grade doctor`: report everything that could stop the tool working. */
-export async function diagnose(): Promise<Diagnostic[]> {
+export async function diagnose(M?: Messages): Promise<Diagnostic[]> {
   const root = packageRoot();
   const out: Diagnostic[] = [];
 
   out.push({
-    label: "package",
+    label: M ? M.doctorLabel("package") : "package",
     ok: existsSync(path.join(root, "data", "configs")),
     detail: root,
   });
 
   const bun = Bun.which("bun");
   out.push({
-    label: "bun",
+    label: M ? M.doctorLabel("bun") : "bun",
     ok: bun !== null,
     detail: bun ?? "not found on PATH",
   });
 
   const cc = Bun.which(process.env.CC ?? "cc");
   out.push({
-    label: "C compiler",
+    label: M ? M.doctorLabel("cc") : "C compiler",
     ok: cc !== null,
-    detail:
-      cc ??
-      "not found — most assignments compile C. macOS: xcode-select --install; " +
-        "Windows: install gcc via MSYS2 and set CC=gcc (MSVC is not supported)",
+    detail: cc ?? (M ? M.doctorMissingCC : "not found"),
   });
 
   // `grade` reachable by name?
   const onPath = Bun.which("grade");
   out.push({
-    label: "grade on PATH",
+    label: M ? M.doctorLabel("grade") : "grade on PATH",
     ok: onPath !== null,
-    detail: onPath ?? "not installed — run: grade install",
+    detail: onPath ?? (M ? M.doctorGradeMissing : "not installed"),
   });
 
   if (process.platform === "darwin") {
     const leaks = Bun.which("leaks");
     out.push({
-      label: "leak checker",
+      label: M ? M.doctorLabel("leaks") : "leak checker",
       ok: leaks !== null,
-      detail: leaks ? `${leaks} (ASan + leaks)` : "missing; memory_check cannot detect leaks",
+      detail: leaks ? `${leaks} (ASan + leaks)` : (M ? M.doctorMissingLeaks : "missing"),
     });
   } else if (process.platform === "linux") {
     const vg = Bun.which("valgrind");
     out.push({
-      label: "leak checker",
+      label: M ? M.doctorLabel("valgrind") : "leak checker",
       ok: vg !== null,
-      detail: vg ? `${vg} (the original course's engine)` : "valgrind missing; falling back to ASan only",
+      detail: vg ? `${vg} (valgrind)` : (M ? M.doctorMissingValgrind : "missing"),
     });
   }
 
   out.push({
-    label: "line endings",
+    label: M ? M.doctorLabel("lineEndings") : "line endings",
     ok: existsSync(path.join(root, ".gitattributes")),
     detail: existsSync(path.join(root, ".gitattributes"))
-      ? ".gitattributes present (no EOL conversion)"
-      : "MISSING — a Windows checkout would convert fixtures to CRLF and break grading",
+      ? (M ? M.doctorLineEndingsOk : ".gitattributes present (no EOL conversion)")
+      : (M ? M.doctorLineEndingsMissing : "MISSING"),
   });
 
   return out;

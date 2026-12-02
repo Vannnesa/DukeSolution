@@ -11,7 +11,7 @@
 ```bash
 git clone https://github.com/Vannnesa/DukeSolution ~/DukeSolution
 cd ~/DukeSolution
-bun src/index.ts install
+bun src/index.ts install -l zh
 ```
 
 
@@ -21,15 +21,19 @@ bun src/index.ts install
 
 ```console
 $ cd ~
-$ grade init
-Workspace ready: /Users/you/duke-homework
+$ grade init -l zh
+工作区已就绪：/Users/you/duke-homework
 
-Your first assignment is 00_hello/:
+第一个作业是 00_hello/：
   README
   hello.txt
 
+接下来：
+  cd /Users/you/duke-homework/00_hello
+  bun grade            （或者在工作区根目录跑 ./grade）
+
 $ cd ~/duke-homework/00_hello
-$ grade
+$ grade -l zh
 Your file did not match the expected output
 Your file is 0 bytes; the expected file is 6 bytes
 Expected:
@@ -37,17 +41,21 @@ hello
 
 Got:
 
-Overall Grade: FAILED
+总体评价：FAILED（1 项检查中有 1 项未通过：content mismatch）
+已写入 grade.txt
+按上面的提示改好，再跑一次 grade。
 ```
+
+注意 `Expected:` / `Got:` / `Overall Grade:` 这几行保持英文，因为它们是 `grade.txt` 的内容，要逐字对应原版课程的输出；`-l` 只管终端上的提示。
 
 感谢同名的DukeSolution提供了完美作业案例，基于此，我给写出的代码与标准范例对比，自动生成diff.txt 并且生成下一个作业文件夹。
 
 ```
-Overall Grade: PASSED
-Your code is in answer/user_code/; the reference is in answer/reference/.
-Read answer/diff.txt to see how your solution differs.
+你的代码在 answer/user_code/，标准答案在 answer/reference/。
+看 answer/diff.txt 了解你的写法和标准答案差在哪。
 
-Your next assignment is ready: 01_apple/
+下一个作业已经就绪：01_apple/
+  cd /Users/you/duke-homework/01_apple
 ```
 
 `grade init` 默认在当前目录建工作区。如果你正好在~没传任何目录参数，它会生成一个 `~/duke-homework`文件夹，以防文件散落在~目录里。
@@ -55,17 +63,20 @@ Your next assignment is ready: 01_apple/
 ### 命令
 
 ```
-grade -l zh           给当前作业评分
-grade init [目录]     建工作区并发第一个作业
-grade status          哪些做完了、当前在哪、哪些还没解锁
-grade list            列出全部作业和各自的评分方式
-grade new <作业号>    把某个作业复制进工作区
-grade rebuild <作业号> 把某个作业重置回初始状态
-grade check           校验所有配置
-grade install         把 grade 装进 PATH
-grade uninstall       卸载
-grade doctor          检查运行需要的东西齐不齐
+grade                 -l zh   给当前作业评分
+grade init [目录]      -l zh   建工作区并发第一个作业
+grade status          -l zh   哪些做完了、当前在哪、哪些还没解锁
+grade list            -l zh   列出全部作业和各自的评分方式
+grade new <作业号>     -l zh   把某个作业复制进工作区
+grade rebuild <作业号> -l zh   把某个作业重置回初始状态
+grade check           -l zh   校验所有配置
+grade install         -l zh   把 grade 装进 PATH
+grade uninstall       -l zh   卸载
+grade doctor          -l zh   检查运行需要的东西齐不齐
 ```
+
+`-l` 是必填参数，`zh` 输出中文、`en` 输出英文。写在哪一个位置都行。
+
 
 `grade init` 时选的语言会被记进工作区，之后在里面敲 `bun grade` 或 `./grade`
 不需要再带 `-l`。`grade.txt` 的内容始终是英文，因为它要逐字复现原版课程的输出。
@@ -98,13 +109,15 @@ grade doctor          检查运行需要的东西齐不齐
 出问题先跑这个：
 
 ```console
-$ grade doctor
-  ok    package          /Users/you/DukeSolution
-  ok    bun              /opt/homebrew/bin/bun
-  ok    C compiler       /usr/bin/cc
-  ok    grade on PATH    /opt/homebrew/bin/grade
-  ok    leak checker     /usr/bin/leaks (ASan + leaks)
-  ok    line endings     .gitattributes present (no EOL conversion)
+$ grade doctor -l zh
+  ok    资料库         /Users/you/DukeSolution
+  ok    bun            /opt/homebrew/bin/bun
+  ok    C 编译器        /usr/bin/cc
+  ok    grade 是否在 PATH 里  /opt/homebrew/bin/grade
+  ok    内存泄漏检查器   /usr/bin/leaks (ASan + leaks)
+  ok    换行符         .gitattributes 已在（不做换行转换）
+
+各项检查都正常。
 ```
 
 ## 目录结构

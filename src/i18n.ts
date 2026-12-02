@@ -115,6 +115,10 @@ export interface Messages {
   // version
   version(ver: string, pkg: string): string;
 
+  // one-line terminal summary (never written to grade.txt)
+  summaryOk(verdict: string): string;
+  summaryFail(verdict: string, failed: number, total: number, reasons: string): string;
+
   // init
   initHomeHint: string;
   initReady(workspace: string): string;
@@ -173,6 +177,13 @@ export interface Messages {
   // doctor
   doctorAllGood: string;
   doctorNeedsAttention(n: number): string;
+  doctorLabel(key: "package" | "bun" | "cc" | "grade" | "leaks" | "valgrind" | "lineEndings"): string;
+  doctorMissingCC: string;
+  doctorMissingLeaks: string;
+  doctorMissingValgrind: string;
+  doctorGradeMissing: string;
+  doctorLineEndingsOk: string;
+  doctorLineEndingsMissing: string;
 }
 
 const EN: Messages = {
@@ -187,6 +198,8 @@ const EN: Messages = {
   noWorkspace: (cwd) => `no workspace found above ${cwd}.\nCreate one with:  grade init <dir>`,
   configError: (m) => m,
   version: (ver, pkg) => `grade ${ver}\npackage: ${pkg}\n`,
+  summaryOk: (v) => `Overall Grade: ${v}`,
+  summaryFail: (v, f, t, r) => `Overall Grade: ${v} (${f}/${t} checks failed: ${r})`,
 
   initHomeHint: "You are in your home directory, so the workspace goes in ~/duke-homework instead.\n",
   initReady: (ws) => `Workspace ready: ${ws}`,
@@ -248,6 +261,18 @@ const EN: Messages = {
 
   doctorAllGood: "Everything looks usable.",
   doctorNeedsAttention: (n) => `${n} item(s) need attention.`,
+  doctorLabel: (k) =>
+    ({ package: "package", bun: "bun", cc: "C compiler", grade: "grade on PATH",
+       leaks: "leak checker", valgrind: "leak checker", lineEndings: "line endings" })[k],
+  doctorMissingCC:
+    "not found — most assignments compile C. macOS: xcode-select --install; " +
+    "Windows: install gcc via MSYS2 and set CC=gcc (MSVC is not supported)",
+  doctorMissingLeaks: "missing; memory_check cannot detect leaks",
+  doctorMissingValgrind: "valgrind missing; falling back to ASan only",
+  doctorGradeMissing: "not installed — run: grade install -l en",
+  doctorLineEndingsOk: ".gitattributes present (no EOL conversion)",
+  doctorLineEndingsMissing:
+    "MISSING — a Windows checkout would convert fixtures to CRLF and break grading",
 };
 
 const ZH: Messages = {
@@ -262,6 +287,8 @@ const ZH: Messages = {
   noWorkspace: (cwd) => `从 ${cwd} 往上没找到工作区。\n先建一个：  grade init <目录>` ,
   configError: (m) => m,
   version: (ver, pkg) => `grade ${ver}\n包位置：${pkg}\n`,
+  summaryOk: (v) => `总体评价：${v}`,
+  summaryFail: (v, f, t, r) => `总体评价：${v}（${t} 项检查中有 ${f} 项未通过：${r}）`,
 
   initHomeHint: "你在家目录里，所以工作区会建在 ~/duke-homework。\n",
   initReady: (ws) => `工作区已就绪：${ws}`,
@@ -323,6 +350,18 @@ const ZH: Messages = {
 
   doctorAllGood: "各项检查都正常。",
   doctorNeedsAttention: (n) => `有 ${n} 项需要处理。`,
+  doctorLabel: (k) =>
+    ({ package: "资料库", bun: "bun", cc: "C 编译器", grade: "grade 是否在 PATH 里",
+       leaks: "内存泄漏检查器", valgrind: "内存泄漏检查器", lineEndings: "换行符" })[k],
+  doctorMissingCC:
+    "没找到 —— 大部分作业要编译 C。macOS 装 Xcode 命令行工具：xcode-select --install；" +
+    "Windows 用 MSYS2 装 gcc 并设 CC=gcc（不支持 MSVC）",
+  doctorMissingLeaks: "缺失，内存检查作业查不出泄漏",
+  doctorMissingValgrind: "缺 valgrind，只能用 AddressSanitizer",
+  doctorGradeMissing: "未安装 —— 运行：grade install -l zh",
+  doctorLineEndingsOk: ".gitattributes 已在（不做换行转换）",
+  doctorLineEndingsMissing:
+    "缺失 —— Windows 上签出时会把期望文件转成 CRLF，评分全部失效",
 };
 
 const CATALOGS: Record<Lang, Messages> = { en: EN, zh: ZH };
