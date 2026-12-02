@@ -58,7 +58,12 @@ export async function runCli(
   /** Text to feed stdin; omit for "nothing", pass "" to close it immediately. */
   stdin?: string,
 ): Promise<RunResult> {
-  const proc = Bun.spawn(["bun", CLI, ...args], {
+  // `-l` is required by the CLI; tests default to English unless they say
+  // otherwise, so they exercise the same messages the 2024 transcripts use.
+  const withLang = args.some((a) => a === "-l" || a === "--lang")
+    ? args
+    : [...args, "-l", "en"];
+  const proc = Bun.spawn(["bun", CLI, ...withLang], {
     cwd,
     env: { ...process.env, GRADE_PACKAGE: pkg },
     stdin: stdin === undefined ? "ignore" : new TextEncoder().encode(stdin),

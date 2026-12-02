@@ -16,7 +16,7 @@ bun test tests/ 2>&1 | tail -4 || fail=1
 
 echo
 echo "── 2/3  every config validates ──────────────────────────────"
-bun run src/index.ts check 2>&1 | tail -3 || fail=1
+bun run src/index.ts check -l en 2>&1 | tail -3 || fail=1
 
 echo
 echo "── 3/3  reference corpus is intact ──────────────────────────"

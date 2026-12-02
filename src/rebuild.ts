@@ -19,6 +19,7 @@ import path from "node:path";
 import { ConfigError, compareAssignmentIds, listAssignmentIds } from "./config.ts";
 import { templateFor } from "./paths.ts";
 import { buildProvidedObjects } from "./workspace.ts";
+import type { Messages } from "./i18n.ts";
 
 export class RebuildError extends Error {}
 
@@ -250,40 +251,38 @@ export async function askYesNo(question: string): Promise<boolean> {
     await reader.cancel().catch(() => {});
   }
   const answer = buf.trim().toLowerCase();
-  if (answer !== "y") process.stdout.write("Cancelled. Nothing was changed.\n");
+  if (answer !== "y") process.stdout.write("\n");
   return answer === "y";
 }
 
 /** Render the plan for the terminal. */
-export function describePlan(plan: RebuildPlan): string[] {
+export function describePlan(plan: RebuildPlan, M: Messages): string[] {
   const lines: string[] = [];
   const where = plan.inPlace ? "this folder" : plan.target;
   lines.push(
-    plan.exists
-      ? `${plan.id}: refresh ${where}`
-      : `${plan.id}: create ${where}`,
+    plan.exists ? M.rebuildPlanRefresh(plan.id, where) : M.rebuildPlanCreate(plan.id, where),
   );
 
   const lossy = lossyFiles(plan);
   const missing = plan.files.filter((f) => f.state === "new");
   if (lossy.length > 0) {
-    lines.push("", `These files differ from the starting template and would be overwritten:`);
+    lines.push("", M.rebuildWouldOverwrite);
     for (const f of lossy) lines.push(`  ${f.rel}`);
   }
   if (missing.length > 0 && plan.exists) {
-    lines.push("", `These are missing and would be restored:`);
+    lines.push("", M.rebuildWouldRestore);
     for (const f of missing) lines.push(`  ${f.rel}`);
   }
   if (plan.removed.length > 0) {
-    lines.push("", `These generated files would be deleted:`);
+    lines.push("", M.rebuildWouldDelete);
     for (const r of plan.removed) lines.push(`  ${r}`);
   }
   if (plan.untouched.length > 0) {
-    lines.push("", `These are not part of the assignment and would be left alone:`);
+    lines.push("", M.rebuildWouldLeave);
     for (const u of plan.untouched) lines.push(`  ${u}`);
   }
   if (lossy.length === 0 && missing.length === 0 && plan.removed.length === 0) {
-    lines.push("", "Already matches the starting template; nothing to lose.");
+    lines.push("", M.rebuildNothingToLose);
   }
   return lines;
 }

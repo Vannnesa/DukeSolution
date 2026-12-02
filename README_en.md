@@ -18,8 +18,11 @@ You need [Bun](https://bun.sh) and a C compiler.
 ```bash
 git clone <this repo> ~/DukeSolution
 cd ~/DukeSolution
-bun src/index.ts install
+bun src/index.ts install -l en
 ```
+
+Every command takes `-l en` or `-l zh` to pick the language of its output. The
+flag is required.
 
 That writes a launcher into the first writable directory on your `PATH` and
 tells you where it went. If the directory it picked isn't on your `PATH`, it
@@ -68,7 +71,7 @@ folders through `~` is not useful. Pass a path to choose somewhere else.
 ### Commands
 
 ```
-grade                 grade the assignment you're in
+grade -l en           grade the assignment you're in
 grade init [dir]      set up a workspace and hand out the first assignment
 grade status          what's finished, what's current, what's still locked
 grade list            every assignment and how it's graded
@@ -79,6 +82,10 @@ grade install         put grade on your PATH
 grade uninstall       remove it
 grade doctor          check that everything needed is present
 ```
+
+The language given to `grade init` is recorded in the workspace, so `bun grade`
+and `./grade` inside it do not need `-l` again. The contents of `grade.txt` are
+always English, because they reproduce the original course transcripts verbatim.
 
 `grade` works from inside an assignment, from the workspace root, or from a
 subdirectory of either. Progress is kept in `.grade/state.json` in the

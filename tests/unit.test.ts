@@ -18,6 +18,7 @@ import {
 } from "../src/runner.ts";
 import { stripComments } from "../src/strategies/source-check.ts";
 import { isSourceFile } from "../src/answer.ts";
+import { LANGS, isLang, messagesFor } from "../src/i18n.ts";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -297,5 +298,49 @@ describe("invisible-character diagnostics", () => {
   test("describeByteDifference points at a trailing difference", () => {
     const lines = describeByteDifference(enc("apple"), apple);
     expect(lines.join("\n")).toContain("at the end");
+  });
+});
+
+describe("i18n", () => {
+  test("-l is required", () => {
+    const en = messagesFor("en").missingLang;
+    const zh = messagesFor("zh").missingLang;
+    expect(en).toContain("-l");
+    expect(zh).toContain("-l");
+    expect(en).not.toBe(zh);
+  });
+
+  test("both catalogs define every key", () => {
+    const en = messagesFor("en") as unknown as Record<string, unknown>;
+    const zh = messagesFor("zh") as unknown as Record<string, unknown>;
+    expect(Object.keys(en).sort()).toEqual(Object.keys(zh).sort());
+  });
+
+  test("function messages take the same arguments in both languages", () => {
+    const en = messagesFor("en");
+    const zh = messagesFor("zh");
+    expect(en.initReady("/x")).not.toBe(zh.initReady("/x"));
+    expect(en.statusSummary(1, 42, "05_squares")).toContain("05_squares");
+    expect(zh.statusSummary(1, 42, "05_squares")).toContain("05_squares");
+    expect(en.checkAllValid(42)).toContain("42");
+    expect(zh.checkAllValid(42)).toContain("42");
+  });
+
+  test("isLang accepts only en and zh", () => {
+    expect(isLang("en")).toBe(true);
+    expect(isLang("zh")).toBe(true);
+    expect(isLang("fr")).toBe(false);
+    expect(isLang("")).toBe(false);
+  });
+
+  test("no catalog string is left empty", () => {
+    for (const lang of LANGS) {
+      const cat = messagesFor(lang) as unknown as Record<string, unknown>;
+      for (const [key, value] of Object.entries(cat)) {
+        if (typeof value === "string") expect(value.length).toBeGreaterThan(0);
+        else expect(typeof value).toBe("function");
+        void key;
+      }
+    }
   });
 });

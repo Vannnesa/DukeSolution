@@ -119,7 +119,7 @@ def run_one(assignment: str, show_diff: bool) -> dict:
         proc = subprocess.run(
             ["bun", str(REPO / "src" / "index.ts"),
              "--dir", str(tmp), "--id", assignment,
-             "--no-answer", "--no-scaffold", "--quiet"],
+             "--no-answer", "--no-scaffold", "--quiet", "-l", "en"],
             capture_output=True, text=True, cwd=str(REPO), timeout=900,
             env={**os.environ, "GRADE_PACKAGE": str(REPO)},
         )

@@ -58,6 +58,14 @@ import {
   scaffoldAssignment,
 } from "./workspace.ts";
 import type { AssignmentConfig, CaseResult } from "./types.ts";
+import { LANGS, isLang, messagesFor, type Lang, type Messages } from "./i18n.ts";
+
+/**
+ * The catalog for the language chosen by `-l`. Set once, right after argument
+ * parsing, before anything writes to the terminal. A module-level binding keeps
+ * every output site from having to thread a parameter through.
+ */
+let M: Messages = messagesFor("en");
 
 type Command =
   | "grade"
@@ -82,6 +90,8 @@ interface Args {
   yes: boolean;
   /** Positional argument for \`rebuild <id>\`. */
   target2?: string;
+  /** Output language, from -l/--lang. */
+  lang?: Lang;
   explain: boolean;
   quiet: boolean;
   noAnswer: boolean;
@@ -147,6 +157,12 @@ function parseArgs(argv: string[]): Args {
       case "--dir": a.dir = argv[++i]; break;
       case "--repair": a.repair = true; break;
       case "--yes": case "-y": a.yes = true; break;
+      case "--lang": case "-l": {
+        const v = argv[++i];
+        if (v === undefined) fail("the -l/--lang option needs a value", 2, "en");
+        a.lang = isLang(v) ? v : (fail(`-l expects en or zh, got "${v}"`, 2, "en"));
+        break;
+      }
       case "--explain": a.explain = true; break;
       case "--quiet": case "-q": a.quiet = true; break;
       case "--no-answer": a.noAnswer = true; break;
@@ -176,29 +192,42 @@ function parseArgs(argv: string[]): Args {
   return a;
 }
 
-function fail(message: string, code = 2): never {
-  process.stderr.write(`grade: ${message}\n`);
+/**
+ * Report a usage error and exit.
+ *
+ * `lang` is passed explicitly because failures can happen before `-l` has been
+ * read, and the message should still come out in whichever language the user
+ * asked for if we managed to parse it.
+ */
+function fail(message: string, code = 2, lang?: Lang): never {
+  const prefix = lang === "zh" ? "grade：" : "grade: ";
+  process.stderr.write(`${prefix}${message}\n`);
   process.exit(code);
 }
 
 async function main(): Promise<number> {
   const args = parseArgs(process.argv.slice(2));
+
+  // `-l` is required for everything that prints. Help and version are exempt so
+  // that a lost user can discover the flag in the first place.
+  if (!args.lang && !["help", "version"].includes(args.command)) {
+    fail(messagesFor("en").missingLang + "\n\n  grade --help\n", 2, "en");
+  }
+  M = messagesFor(args.lang ?? "en");
+
   const root = packageRoot();
 
   if (args.command !== "help" && !existsSync(dataDir(root))) {
-    fail(
-      `cannot find the package index (looked for ${dataDir(root)}).\n` +
-        `Set ${ENV_PACKAGE} to the checkout directory if it has moved.`,
-    );
+    fail(M.packageNotFound(dataDir(root)), 2, args.lang);
   }
 
   switch (args.command) {
     case "help":
-      process.stdout.write(HELP);
+      process.stdout.write(M.help);
       return 0;
     case "version": {
       const pkg = (await Bun.file(path.join(root, "package.json")).json()) as { version?: string };
-      process.stdout.write(`grade ${pkg.version ?? "0.0.0"}\npackage: ${root}\n`);
+      process.stdout.write(M.version(pkg.version ?? "0.0.0", root));
       return 0;
     }
     case "check":
@@ -246,19 +275,15 @@ async function doInit(root: string, args: Args): Promise<number> {
   const explicit = args.target ?? args.workspace;
   const fallback = explicit ? null : defaultWorkspaceDir();
   const dir = path.resolve(explicit ?? fallback!.dir);
-  if (fallback?.because && !args.quiet) process.stdout.write(`${fallback.because}\n\n`);
+  if (fallback?.because && !args.quiet) process.stdout.write(`${M.initHomeHint}\n`);
   const startAt = args.id ?? ids[0]!;
 
   try {
-    const outcome = await initWorkspace({ dir, startAt, repair: args.repair });
-    process.stdout.write(`Workspace ready: ${outcome.workspace}\n\n`);
-    process.stdout.write(`Your first assignment is ${outcome.assignment}/:\n`);
+    const outcome = await initWorkspace({ dir, startAt, repair: args.repair, lang: args.lang });
+    process.stdout.write(`${M.initReady(outcome.workspace)}\n\n`);
+    process.stdout.write(`${M.initFirstAssignment(outcome.assignment)}\n`);
     for (const f of outcome.files) process.stdout.write(`  ${f}\n`);
-    process.stdout.write(
-      `\nNext:\n` +
-        `  cd ${path.join(outcome.workspace, outcome.assignment)}\n` +
-        `  bun grade            (or ./grade from the workspace root)\n`,
-    );
+    process.stdout.write(`\n${M.initNext(path.join(outcome.workspace, outcome.assignment))}\n`);
     return 0;
   } catch (err) {
     if (err instanceof WorkspaceError) fail(err.message);
@@ -274,28 +299,26 @@ async function doStatus(root: string, args: Args): Promise<number> {
   const state = await readState(workspace);
   const rows = await progress(root, state);
 
-  process.stdout.write(`workspace: ${workspace}\n`);
-  process.stdout.write(`state:     ${existsSync(stateFile(workspace)) ? stateFile(workspace) : "(none)"}\n\n`);
+  process.stdout.write(`${M.statusWorkspace(workspace)}\n`);
+  process.stdout.write(`${M.statusState(existsSync(stateFile(workspace)) ? stateFile(workspace) : "-")}\n\n`);
 
   const mark = { done: "[x]", current: "[>]", locked: "[ ]" } as const;
   for (const r of rows) process.stdout.write(`  ${mark[r.status]} ${r.id}\n`);
 
   const done = rows.filter((r) => r.status === "done").length;
-  process.stdout.write(`\n${done}/${rows.length} complete`);
-  if (state?.current) process.stdout.write(`, currently on ${state.current}`);
-  process.stdout.write("\n");
+  process.stdout.write(`\n${M.statusSummary(done, rows.length, state?.current ?? null)}\n`);
   return 0;
 }
 
 async function listAssignments(root: string): Promise<number> {
   const ids = await listAssignmentIds(root);
-  process.stdout.write(`${ids.length} assignment(s) in ${path.relative(process.cwd(), configsDir(root))}\n`);
+  process.stdout.write(`${M.listHeader(ids.length, path.relative(process.cwd(), configsDir(root)))}\n`);
   for (const id of ids) {
     const cfg = await readConfig(root, id);
     const n = cfg.tests?.length ?? 0;
     const detail =
       cfg.type === "unsupported"
-        ? "cannot be graded on this platform"
+        ? M.listCannotGrade
         : n > 0
           ? `${n} case(s)`
           : (cfg.file ?? cfg.source ?? "");
@@ -307,7 +330,7 @@ async function listAssignments(root: string): Promise<number> {
 async function checkConfigs(root: string): Promise<number> {
   const ids = await listAssignmentIds(root);
   if (ids.length === 0) {
-    process.stderr.write(`no configs found under ${configsDir(root)}\n`);
+    process.stderr.write(`${configsDir(root)}\n`);
     return 2;
   }
   let problems = 0;
@@ -316,13 +339,11 @@ async function checkConfigs(root: string): Promise<number> {
       await readConfig(root, id);
     } catch (err) {
       problems++;
-      process.stdout.write(`  ${id.padEnd(26)} INVALID: ${(err as Error).message.split("\n")[0]}\n`);
+      process.stdout.write(`${M.checkInvalid(id, (err as Error).message.split("\n")[0]!)}\n`);
     }
   }
   process.stdout.write(
-    problems === 0
-      ? `${ids.length} assignment config(s) are all valid.\n`
-      : `\n${problems} of ${ids.length} config(s) have problems.\n`,
+    problems === 0 ? `${M.checkAllValid(ids.length)}\n` : `\n${M.checkProblems(problems, ids.length)}\n`,
   );
   return problems === 0 ? 0 : 2;
 }
@@ -330,17 +351,15 @@ async function checkConfigs(root: string): Promise<number> {
 async function doInstall(args: Args): Promise<number> {
   const { location, shim, installed, reason } = await installCommand(args.dir);
   if (!installed) {
-    process.stderr.write(`grade: ${reason}\n`);
-    return 2;
+    fail(reason ?? "", 2, args.lang);
+
   }
-  process.stdout.write(`Installed ${shim}\n\n`);
+  process.stdout.write(`${M.installDone(shim)}\n`);
   if (location.onPath) {
-    process.stdout.write(`Run it from anywhere:\n  cd ~ && grade init\n`);
+    process.stdout.write(`${M.installRunAnywhere}\n`);
   } else {
     process.stdout.write(
-      `${location.dir} is not on your PATH yet. Add this line to ${shellRcFile()}:\n\n` +
-        `  ${pathLineFor(location.dir)}\n\n` +
-        `then open a new terminal (or run the line now) and try:\n  grade init\n`,
+      `${M.installAddPath(location.dir, shellRcFile(), pathLineFor(location.dir))}\n`,
     );
   }
   return 0;
@@ -348,9 +367,7 @@ async function doInstall(args: Args): Promise<number> {
 
 async function doUninstall(args: Args): Promise<number> {
   const { shim, removed } = await uninstallCommand(args.dir);
-  process.stdout.write(
-    removed ? `Removed ${shim}\n` : `Nothing to remove at ${shim}\n`,
-  );
+  process.stdout.write(`${removed ? M.uninstallDone(shim) : M.uninstallNothing(shim)}\n`);
   return 0;
 }
 
@@ -362,12 +379,7 @@ async function doUninstall(args: Args): Promise<number> {
  */
 async function doRebuild(root: string, args: Args): Promise<number> {
   if (!args.target2) {
-    fail(
-      "rebuild needs an assignment.\n" +
-        "  grade rebuild 01          rebuild 01_apple\n" +
-        "  grade rebuild 05_squares  the long form works too\n" +
-        "  grade list                to see them all",
-    );
+    fail(M.rebuildNeedsId, 2, args.lang);
   }
 
   let id: string;
@@ -392,7 +404,7 @@ async function doRebuild(root: string, args: Args): Promise<number> {
     throw err;
   }
 
-  for (const line of describePlan(plan)) process.stdout.write(line + "\n");
+  for (const line of describePlan(plan, M)) process.stdout.write(line + "\n");
 
   const lossy = lossyFiles(plan);
   const destructive = lossy.length > 0 || plan.removed.length > 0;
@@ -401,19 +413,18 @@ async function doRebuild(root: string, args: Args): Promise<number> {
     // Always ask. When stdin is empty or closed the read returns EOF, which
     // `askYesNo` treats as "no", so the safe outcome needs no special case.
     process.stdout.write("\n");
-    const ok = await askYesNo("Overwrite and lose those changes? (y/n) ");
+    const ok = await askYesNo(M.rebuildAsk);
     if (!ok) return 1;
   }
 
   const outcome = await applyRebuild(root, plan);
   const shown = plan.inPlace ? `${plan.id}/` : path.basename(outcome.plan.target) + "/";
-  process.stdout.write(
-    `\n${plan.exists ? "Refreshed" : "Created"} ${shown} (${outcome.written} file(s))\n`,
-  );
+  const action = plan.exists ? (args.lang === "zh" ? "刷新" : "Refreshed") : (args.lang === "zh" ? "新建" : "Created");
+  process.stdout.write(`\n${M.rebuildDone(action, shown, outcome.written)}\n`);
   if (outcome.removed.length > 0) {
-    process.stdout.write(`Removed ${outcome.removed.join(", ")}\n`);
+    process.stdout.write(`${M.rebuildRemoved(outcome.removed.join(", "))}\n`);
   }
-  process.stdout.write(`\ncd ${outcome.plan.target}\n`);
+  process.stdout.write(`\n${M.rebuildCd(outcome.plan.target)}\n`);
   return 0;
 }
 
@@ -424,9 +435,7 @@ async function doDoctor(): Promise<number> {
   }
   const bad = rows.filter((r) => !r.ok);
   process.stdout.write(
-    bad.length === 0
-      ? "\nEverything looks usable.\n"
-      : `\n${bad.length} item(s) need attention.\n`,
+    bad.length === 0 ? `\n${M.doctorAllGood}\n` : `\n${M.doctorNeedsAttention(bad.length)}\n`,
   );
   return bad.length === 0 ? 0 : 1;
 }
@@ -516,12 +525,12 @@ async function doGrade(root: string, args: Args): Promise<number> {
   if (!args.quiet) process.stdout.write(`\n${summarize(result)}\n`);
 
   if (config.type === "unsupported") {
-    if (!args.quiet) process.stdout.write(`Nothing was unlocked.\n`);
+    if (!args.quiet) process.stdout.write(`${M.gradeNotGraded}\n`);
     return 3;
   }
 
   if (!result.passed) {
-    if (!args.quiet) process.stdout.write(`Wrote grade.txt. Fix the problems above and run grade again.\n`);
+    if (!args.quiet) process.stdout.write(`${M.gradeWrote("grade.txt")} ${M.gradeFixAndRetry}\n`);
     return 1;
   }
 
@@ -529,15 +538,12 @@ async function doGrade(root: string, args: Args): Promise<number> {
     try {
       const outcome = await writeAnswerDir(assignmentDir, referenceFor(root, id));
       if (!args.quiet) {
-        process.stdout.write(`Your code is in answer/user_code/; the reference is in answer/reference/.\n`);
-        process.stdout.write(
-          outcome.referenceAvailable
-            ? `Read answer/diff.txt to see how your solution differs.\n`
-            : `No reference solution is packaged for this assignment.\n`,
-        );
+        process.stdout.write(`${M.gradeAnswerWritten}\n`);
+        const hint = outcome.referenceAvailable ? M.gradeDiffHint : M.gradeNoReference;
+        process.stdout.write(`${hint}\n`);
       }
     } catch (err) {
-      process.stdout.write(`grade: could not build answer/: ${(err as Error).message}\n`);
+      process.stdout.write(`${M.gradeAnswerFailed((err as Error).message)}\n`);
     }
   }
 
@@ -546,16 +552,16 @@ async function doGrade(root: string, args: Args): Promise<number> {
     const { unlocked, skipped } = await advance(root, resolved.workspace, id, resolved.state, next);
     if (!args.quiet) {
       if (unlocked) {
-        process.stdout.write(`\nYour next assignment is ready: ${unlocked}/\n`);
-        process.stdout.write(`  cd ${path.join(resolved.workspace, unlocked)}\n`);
+        const cdPath = path.join(resolved.workspace, unlocked);
+        process.stdout.write(`\n${M.gradeNextReady(unlocked, cdPath)}\n`);
       } else if (next && skipped) {
-        process.stdout.write(`\n${next}/ already exists, so it was left untouched.\n`);
+        process.stdout.write(`\n${M.gradeNextExists(next)}\n`);
       } else if (!next && !args.noScaffold) {
-        process.stdout.write(`\nThat was the last assignment. Congratulations!\n`);
+        process.stdout.write(`\n${M.gradeLastAssignment}\n`);
       }
     }
   } catch (err) {
-    process.stdout.write(`grade: could not create ${next}/: ${(err as Error).message}\n`);
+    process.stdout.write(`${M.gradeScaffoldFailed((err as Error).message)}\n`);
   }
 
   return 0;

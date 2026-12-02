@@ -12,12 +12,12 @@ trap 'rm -rf "$WS"' EXIT
 cd "$PKG"
 
 echo "══ 1. grade init — create a workspace OUTSIDE the package ══"
-bun src/index.ts init "$WS" --id "$ID"
+bun src/index.ts init "$WS" --id "$ID" -l en
 
 echo
 echo "══ 2. Grade it untouched — you should FAIL ══"
 cd "$WS/$ID" || { echo "init did not produce $ID/"; exit 1; }
-bun "$PKG/src/index.ts" || true
+bun "$PKG/src/index.ts" -l en -l en || true
 
 echo
 echo "══ 3. Write the solution ══"
@@ -36,4 +36,4 @@ echo "-- diff.txt --"; head -6 answer/diff.txt
 
 echo
 echo "══ 6. Progress ══"
-cd "$WS" && bun "$PKG/src/index.ts" status | tail -3
+cd "$WS" && bun "$PKG/src/index.ts" status -l en | tail -3

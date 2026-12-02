@@ -55,7 +55,7 @@ Your next assignment is ready: 01_apple/
 ### 命令
 
 ```
-grade                 给当前作业评分
+grade -l zh           给当前作业评分
 grade init [目录]     建工作区并发第一个作业
 grade status          哪些做完了、当前在哪、哪些还没解锁
 grade list            列出全部作业和各自的评分方式
@@ -66,6 +66,9 @@ grade install         把 grade 装进 PATH
 grade uninstall       卸载
 grade doctor          检查运行需要的东西齐不齐
 ```
+
+`grade init` 时选的语言会被记进工作区，之后在里面敲 `bun grade` 或 `./grade`
+不需要再带 `-l`。`grade.txt` 的内容始终是英文，因为它要逐字复现原版课程的输出。
 
 `grade` 在作业目录里、工作区根目录、或者它们下面任意一层子目录里都能跑。进度存在工作区的 `.grade/state.json`，`grade status` 读的就是它。
 
