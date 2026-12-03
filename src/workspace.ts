@@ -175,6 +175,20 @@ export async function initWorkspace(opts: InitOptions): Promise<InitOutcome> {
 
   // Launcher files.
   const lang = opts.lang ?? existing?.lang ?? "en";
+
+  // Repairing an existing workspace must not touch progress or assignment
+  // folders. Rewrite only the launcher files and the language config, and
+  // leave `current` / `completed` exactly as they were.
+  if (existing && opts.repair) {
+    await writeFile(path.join(workspace, "package.json"), workspaceManifest(root, lang));
+    const repairShim = path.join(workspace, "grade");
+    await writeFile(repairShim, workspaceShim(root, lang));
+    await Bun.$`chmod +x ${repairShim}`.quiet().nothrow();
+    writeConfig(workspace, { language: lang });
+    await writeState(workspace, { ...existing, packageRoot: root, lang });
+    return { workspace, assignment: existing.current ?? startAt, files: [] };
+  }
+
   await writeFile(path.join(workspace, "package.json"), workspaceManifest(root, lang));
   const shim = path.join(workspace, "grade");
   await writeFile(shim, workspaceShim(root, lang));
