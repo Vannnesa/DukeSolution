@@ -68,6 +68,18 @@ Your next assignment is ready: 01_apple/
 directory it uses `~/duke-homework` instead, since scattering 42 assignment
 folders through `~` is not useful. Pass a path to choose somewhere else.
 
+### Chinese assignment notes
+
+Each assignment folder carries two sets of instructions:
+
+```
+README        the course's original text, kept verbatim
+README.zh.md  a Chinese translation
+```
+
+`grade init`, `grade new` and `grade upgrade` all place the translation alongside.
+For assignments already generated, one `grade upgrade` backfills it.
+
 ### Upgrading an old workspace
 
 If your workspace was created by an earlier version, pull and run:
