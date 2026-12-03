@@ -60,6 +60,21 @@ Got:
 
 `grade init` 默认在当前目录建工作区。如果你正好在~没传任何目录参数，它会生成一个 `~/duke-homework`文件夹，以防文件散落在~目录里。
 
+### 从旧版本升级
+
+如果你的工作区是早期版本建的，更新仓库之后跑一次：
+
+```bash
+cd ~/DukeSolution && git pull
+grade --upgrade -l zh
+```
+
+它会做三件事：把新版本模板里多出来、而你文件夹里没有的文件补进去（已有的一个都不覆盖），
+重写 `package.json` 和 `./grade` 这两个启动器，写一份 `.grade/config.toml`。
+进度、`grade.txt`、`answer/`、你写的代码都不会被动。
+
+想先看会改什么，加 `--dry-run`，它只打印计划不写任何东西。
+
 ### 命令
 
 ```

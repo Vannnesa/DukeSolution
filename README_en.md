@@ -68,6 +68,22 @@ Your next assignment is ready: 01_apple/
 directory it uses `~/duke-homework` instead, since scattering 42 assignment
 folders through `~` is not useful. Pass a path to choose somewhere else.
 
+### Upgrading an old workspace
+
+If your workspace was created by an earlier version, pull and run:
+
+```bash
+cd ~/DukeSolution && git pull
+grade --upgrade -l en
+```
+
+It copies in template files your folders are missing (never overwriting
+anything that exists), rewrites the `package.json` and `./grade` launchers, and
+writes `.grade/config.toml`. Progress, `grade.txt`, `answer/` and your code are
+left alone.
+
+Add `--dry-run` to see the plan without writing anything.
+
 ### Commands
 
 ```

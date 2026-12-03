@@ -35,6 +35,7 @@ import {
   shellRcFile,
   uninstallCommand,
 } from "./install.ts";
+import { applyUpgrade, planUpgrade } from "./upgrade.ts";
 import {
   RebuildError,
   allIds,
@@ -80,6 +81,7 @@ type Command =
   | "uninstall"
   | "doctor"
   | "rebuild"
+  | "upgrade"
   | "help"
   | "version";
 
@@ -91,6 +93,7 @@ interface Args {
   dir?: string;
   repair: boolean;
   yes: boolean;
+  dryRun: boolean;
   /** Positional argument for \`rebuild <id>\`. */
   target2?: string;
   /** Output language, from -l/--lang. */
@@ -146,6 +149,7 @@ function parseArgs(argv: string[]): Args {
     command: "grade",
     repair: false,
     yes: false,
+    dryRun: false,
     explain: false,
     quiet: false,
     noAnswer: false,
@@ -160,6 +164,8 @@ function parseArgs(argv: string[]): Args {
       case "--dir": a.dir = argv[++i]; break;
       case "--repair": a.repair = true; break;
       case "--yes": case "-y": a.yes = true; break;
+      case "--upgrade": a.command = "upgrade"; break;
+      case "--dry-run": a.dryRun = true; break;
       case "--lang": case "-l": {
         const v = argv[++i];
         if (v === undefined) fail("the -l/--lang option needs a value", 2, "en");
@@ -179,7 +185,7 @@ function parseArgs(argv: string[]): Args {
   }
 
   const first = words[0];
-  if (first && ["init", "status", "list", "check", "install", "uninstall", "doctor"].includes(first)) {
+  if (first && ["init", "status", "list", "check", "install", "uninstall", "doctor", "upgrade"].includes(first)) {
     a.command = first as Command;
     a.target = words[1];
   } else if (first === "rebuild") {
@@ -220,6 +226,7 @@ async function main(): Promise<number> {
     flag: args.lang,
     workspace: wsForLang,
     stateLang: wsForLang ? (await readState(wsForLang))?.lang : undefined,
+    persist: !args.dryRun,
   });
   M = messagesFor(resolvedLang.lang);
 
@@ -266,6 +273,8 @@ async function main(): Promise<number> {
       return await doDoctor();
     case "rebuild":
       return await doRebuild(root, args);
+    case "upgrade":
+      return await doUpgrade(root, args);
     case "grade":
       return await doGrade(root, args);
   }
@@ -445,6 +454,43 @@ async function doRebuild(root: string, args: Args): Promise<number> {
     process.stdout.write(`${M.rebuildRemoved(outcome.removed.join(", "))}\n`);
   }
   process.stdout.write(`\n${M.rebuildCd(outcome.plan.target)}\n`);
+  return 0;
+}
+
+/** `grade upgrade` / `grade --upgrade`. */
+async function doUpgrade(root: string, args: Args): Promise<number> {
+  const workspace = resolveWorkspace(args);
+  if (!workspace) fail(M.upgradeNoWorkspace, 2, args.lang);
+
+  const plan = await planUpgrade(root, workspace, { lang: args.lang });
+  process.stdout.write(`${M.upgradeHeader(workspace)}\n`);
+
+  let any = false;
+  for (const group of plan.additions) {
+    any = true;
+    process.stdout.write(`${M.upgradeWouldAdd(group.id, group.files.length)}\n`);
+    for (const f of group.files) process.stdout.write(`${M.upgradeWouldAddFile(f)}\n`);
+  }
+  if (plan.repairLaunchers) {
+    any = true;
+    process.stdout.write(`${M.upgradeRepairLaunchers}\n`);
+  }
+  if (plan.writeConfig) {
+    any = true;
+    process.stdout.write(`${M.upgradeWriteConfig(plan.lang)}\n`);
+  }
+  if (!any) {
+    process.stdout.write(`${M.upgradeNothing}\n`);
+    return 0;
+  }
+
+  if (args.dryRun) {
+    process.stdout.write(`\n${M.upgradeDryRun}\n`);
+    return 0;
+  }
+
+  const { added } = await applyUpgrade(root, plan);
+  process.stdout.write(`\n${M.upgradeDone(added, plan.repairLaunchers || plan.writeConfig)}\n`);
   return 0;
 }
 

@@ -86,14 +86,17 @@ export function resolveLanguage(opts: {
   workspace: string | null;
   stateLang?: Lang;
   env?: NodeJS.ProcessEnv;
+  /** Set false for --dry-run so a preview writes nothing at all. */
+  persist?: boolean;
 }): ResolvedLanguage {
+  const persist = opts.persist ?? true;
   const fromLocale = localeLanguage(opts.env ?? process.env);
 
   if (opts.flag) {
     // Persist a flag-supplied language only if this workspace has no opinion
     // yet, so `-l` starts a workspace off rather than silently rewriting it.
     let migrated = false;
-    if (opts.workspace && existsSync(opts.workspace)) {
+    if (persist && opts.workspace && existsSync(opts.workspace)) {
       const existing = readConfig(opts.workspace);
       if (existing?.language === undefined) {
         writeConfig(opts.workspace, { language: opts.flag });
@@ -110,8 +113,8 @@ export function resolveLanguage(opts: {
     }
     // No config file: migrate. Prefer what init recorded, then the locale.
     const lang = opts.stateLang ?? fromLocale;
-    writeConfig(opts.workspace, { language: lang });
-    return { lang, source: opts.stateLang ? "state" : "locale", migrated: true };
+    if (persist) writeConfig(opts.workspace, { language: lang });
+    return { lang, source: opts.stateLang ? "state" : "locale", migrated: persist };
   }
 
   if (opts.stateLang) return { lang: opts.stateLang, source: "state", migrated: false };
