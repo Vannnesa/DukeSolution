@@ -182,6 +182,9 @@ export interface Messages {
   upgradeDryRun: string;
   upgradeNoWorkspace: string;
   upgradeLangHint(file: string, lang: string): string;
+  newNeedsId: string;
+  newExists(id: string): string;
+  newDone(id: string, where: string): string;
 
   // doctor
   doctorAllGood: string;
@@ -276,6 +279,9 @@ const EN: Messages = {
   upgradeNoWorkspace: "no workspace found above this directory; pass --workspace <dir>",
   upgradeLangHint: (file, lang) =>
     `Language set to "${lang}" in ${file}. Edit that file to change it.`,
+  newNeedsId: "new needs an assignment id, e.g.  grade new 08_testing",
+  newExists: (id) => `${id}/ already exists in the workspace; nothing was written`,
+  newDone: (id, where) => `Added ${id}/\n  cd ${where}`,
   doctorAllGood: "Everything looks usable.",
   doctorNeedsAttention: (n) => `${n} item(s) need attention.`,
   doctorLabel: (k) =>
@@ -373,6 +379,9 @@ const ZH: Messages = {
   upgradeNoWorkspace: "当前目录往上没有找到工作区，请用 --workspace <目录> 指定",
   upgradeLangHint: (file, lang) =>
     `语言已设为 "${lang}"，写在 ${file} 里。想换语言就改这个文件。`,
+  newNeedsId: "new 需要指定作业号，比如  grade new 08_testing",
+  newExists: (id) => `${id}/ 已经存在，没有写入任何内容`,
+  newDone: (id, where) => `已加入 ${id}/\n  cd ${where}`,
   doctorAllGood: "各项检查都正常。",
   doctorNeedsAttention: (n) => `有 ${n} 项需要处理。`,
   doctorLabel: (k) =>

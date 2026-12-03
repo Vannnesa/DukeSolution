@@ -85,6 +85,7 @@ type Command =
   | "doctor"
   | "rebuild"
   | "upgrade"
+  | "new"
   | "help"
   | "version";
 
@@ -195,9 +196,8 @@ function parseArgs(argv: string[]): Args {
     a.command = "rebuild";
     a.target2 = words[1];
   } else if (first === "new") {
-    a.command = "init";
+    a.command = "new";
     a.id = words[1] ?? a.id;
-    a.target = undefined;
   } else if (first) {
     fail(`unknown command: ${first}\n\n${HELP}`);
   }
@@ -234,7 +234,14 @@ async function main(): Promise<number> {
   M = messagesFor(resolvedLang.lang);
   resolvedLangCode = resolvedLang.lang;
 
-  if (args.command === "init" && !args.lang && !resolvedLang.migrated) {
+  // `-l` is only needed when nothing else can supply a language: a brand-new
+  // directory with no workspace config. An existing workspace already has one,
+  // and `grade new` into it must not demand the flag again.
+  const languageKnown =
+    resolvedLang.source === "config" ||
+    resolvedLang.source === "state" ||
+    resolvedLang.migrated;
+  if (args.command === "init" && !args.lang && !languageKnown) {
     fail(M.missingLang, 2, resolvedLang.lang);
   }
 
@@ -279,6 +286,8 @@ async function main(): Promise<number> {
       return await doRebuild(root, args);
     case "upgrade":
       return await doUpgrade(root, args);
+    case "new":
+      return await doNew(root, args);
     case "grade":
       return await doGrade(root, args);
   }
@@ -458,6 +467,34 @@ async function doRebuild(root: string, args: Args): Promise<number> {
     process.stdout.write(`${M.rebuildRemoved(outcome.removed.join(", "))}\n`);
   }
   process.stdout.write(`\n${M.rebuildCd(outcome.plan.target)}\n`);
+  return 0;
+}
+
+/**
+ * `grade new <id>` — copy one assignment into the existing workspace.
+ *
+ * Distinct from `init`, which creates the workspace itself. This only adds the
+ * one folder, and refuses if it is already there.
+ */
+async function doNew(root: string, args: Args): Promise<number> {
+  if (!args.id) fail(M.newNeedsId, 2, args.lang);
+  const workspace = resolveWorkspace(args);
+  if (!workspace) fail(M.upgradeNoWorkspace, 2, args.lang);
+
+  let id: string;
+  try {
+    id = resolveId(args.id, await allIds(root));
+  } catch (err) {
+    if (err instanceof RebuildError) fail(err.message, 2, args.lang);
+    throw err;
+  }
+
+  const target = path.join(workspace, id);
+  if (existsSync(target)) fail(M.newExists(id), 2, args.lang);
+
+  const files = await scaffoldAssignment(root, workspace, id);
+  process.stdout.write(`${M.newDone(id, target)}\n`);
+  for (const f of files) process.stdout.write(`  ${f}\n`);
   return 0;
 }
 
