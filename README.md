@@ -66,12 +66,14 @@ Got:
 
 ```bash
 cd ~/DukeSolution && git pull
-grade --upgrade -l zh
+grade upgrade
 ```
 
-它会做三件事：把新版本模板里多出来、而你文件夹里没有的文件补进去（已有的一个都不覆盖），
-重写 `package.json` 和 `./grade` 这两个启动器，写一份 `.grade/config.toml`。
-进度、`grade.txt`、`answer/`、你写的代码都不会被动。
+不需要带任何参数。它会做三件事：把新版本模板里多出来、而你文件夹里没有的文件补进去
+（已有的一个都不覆盖），重写 `package.json` 和 `./grade` 这两个启动器，
+写一份 `.grade/config.toml`。进度、`grade.txt`、`answer/`、你写的代码都不会被动。
+
+语言会按系统语言自动选，然后告诉你配置文件在哪、怎么改。
 
 想先看会改什么，加 `--dry-run`，它只打印计划不写任何东西。
 

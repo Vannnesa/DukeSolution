@@ -100,3 +100,32 @@ describe("upgrade command", () => {
     }
   });
 });
+
+describe("upgrade needs no arguments", () => {
+  test("bare `grade upgrade` works and reports where the language went", async () => {
+    const sb = await makeSandbox();
+    try {
+      await writeConfig(sb.root, "01_a", { id: "01_a", type: "file_compare", file: "a.txt", expected: "a\n", next: null });
+      const tpl = path.join(sb.root, "data", "templates", "01_a");
+      await mkdir(tpl, { recursive: true });
+      await writeFile(path.join(tpl, "README"), "assignment\n");
+
+      await mkdir(path.join(sb.ws, ".grade"), { recursive: true });
+      await writeFile(
+        path.join(sb.ws, ".grade", "state.json"),
+        JSON.stringify({ version: 1, initialized: "2026-01-01T00:00:00Z", current: "01_a", completed: [], packageRoot: "/old" }),
+      );
+      await mkdir(path.join(sb.ws, "01_a"), { recursive: true });
+      await writeFile(path.join(sb.ws, "01_a", "README"), "assignment\n");
+
+      // No -l, no --workspace, no anything: exactly what a user who just ran
+      // `git pull` would type.
+      const r = await runCli(sb.root, ["upgrade"], sb.ws);
+      expect(r.exitCode).toBe(0);
+      expect(existsSync(path.join(sb.ws, ".grade", "config.toml"))).toBe(true);
+      expect(r.stdout).toContain("config.toml");
+    } finally {
+      await sb.cleanup();
+    }
+  });
+});

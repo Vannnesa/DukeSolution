@@ -184,6 +184,7 @@ export interface Messages {
   upgradeDone(added: number, repaired: boolean): string;
   upgradeDryRun: string;
   upgradeNoWorkspace: string;
+  upgradeLangHint(file: string, lang: string): string;
 
   // doctor
   doctorAllGood: string;
@@ -280,6 +281,8 @@ const EN: Messages = {
     `Upgraded: ${n} file(s) added${repaired ? ", launchers rewritten" : ""}. Progress untouched.`,
   upgradeDryRun: "Dry run: nothing was written.",
   upgradeNoWorkspace: "no workspace found above this directory; pass --workspace <dir>",
+  upgradeLangHint: (file, lang) =>
+    `Language set to "${lang}" in ${file}. Edit that file to change it.`,
   doctorAllGood: "Everything looks usable.",
   doctorNeedsAttention: (n) => `${n} item(s) need attention.`,
   doctorLabel: (k) =>
@@ -378,6 +381,8 @@ const ZH: Messages = {
   upgradeDone: (n, repaired) => `升级完成：补入 ${n} 个文件${repaired ? "，启动器已重写" : ""}。进度未受影响。`,
   upgradeDryRun: "这是预演，没有写入任何内容。",
   upgradeNoWorkspace: "当前目录往上没有找到工作区，请用 --workspace <目录> 指定",
+  upgradeLangHint: (file, lang) =>
+    `语言已设为 "${lang}"，写在 ${file} 里。想换语言就改这个文件。`,
   doctorAllGood: "各项检查都正常。",
   doctorNeedsAttention: (n) => `有 ${n} 项需要处理。`,
   doctorLabel: (k) =>

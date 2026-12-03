@@ -74,7 +74,7 @@ If your workspace was created by an earlier version, pull and run:
 
 ```bash
 cd ~/DukeSolution && git pull
-grade --upgrade -l en
+grade upgrade
 ```
 
 It copies in template files your folders are missing (never overwriting

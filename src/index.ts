@@ -70,6 +70,8 @@ import { configPath as workspaceConfigPath, resolveLanguage } from "./settings.t
 let M: Messages = messagesFor("en");
 /** Set when a workspace config had to be written; printed once by doGrade. */
 let pendingLangNote: string | null = null;
+/** Language resolved for this run, so `upgrade` can own the config file. */
+let resolvedLangCode: Lang = "en";
 
 type Command =
   | "grade"
@@ -226,9 +228,10 @@ async function main(): Promise<number> {
     flag: args.lang,
     workspace: wsForLang,
     stateLang: wsForLang ? (await readState(wsForLang))?.lang : undefined,
-    persist: !args.dryRun,
+    persist: !args.dryRun && args.command !== "upgrade",
   });
   M = messagesFor(resolvedLang.lang);
+  resolvedLangCode = resolvedLang.lang;
 
   if (args.command === "init" && !args.lang && !resolvedLang.migrated) {
     fail(M.missingLang, 2, resolvedLang.lang);
@@ -462,7 +465,7 @@ async function doUpgrade(root: string, args: Args): Promise<number> {
   const workspace = resolveWorkspace(args);
   if (!workspace) fail(M.upgradeNoWorkspace, 2, args.lang);
 
-  const plan = await planUpgrade(root, workspace, { lang: args.lang });
+  const plan = await planUpgrade(root, workspace, { lang: resolvedLangCode });
   process.stdout.write(`${M.upgradeHeader(workspace)}\n`);
 
   let any = false;
@@ -491,6 +494,9 @@ async function doUpgrade(root: string, args: Args): Promise<number> {
 
   const { added } = await applyUpgrade(root, plan);
   process.stdout.write(`\n${M.upgradeDone(added, plan.repairLaunchers || plan.writeConfig)}\n`);
+  if (plan.writeConfig) {
+    process.stdout.write(`${M.upgradeLangHint(path.join(workspace, ".grade", "config.toml"), plan.lang)}\n`);
+  }
   return 0;
 }
 
