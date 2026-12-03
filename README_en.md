@@ -83,7 +83,21 @@ grade uninstall       -l en   remove it
 grade doctor          -l en   check that everything needed is present
 ```
 
-`-l` is required: `en` for English, `zh` for Chinese. Position does not matter.
+`-l` picks the language. Only `grade init` insists on it: the choice is then
+recorded in the workspace at `.grade/config.toml`, and plain `grade` inside it
+follows that file.
+
+```toml
+# .grade/config.toml
+language = "en"
+```
+
+Edit the file to switch, or pass `-l zh` to override a single run without
+changing it.
+
+Workspaces created before this existed have no config file. The first run
+writes one, using the language `init` originally recorded, then `$LANG`, then
+English, and says so once.
 
 The language given to `grade init` is recorded in the workspace, so `bun grade`
 and `./grade` inside it do not need `-l` again. The contents of `grade.txt` are

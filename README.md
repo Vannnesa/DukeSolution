@@ -75,7 +75,18 @@ grade uninstall       -l zh   卸载
 grade doctor          -l zh   检查运行需要的东西齐不齐
 ```
 
-`-l` 是必填参数，`zh` 输出中文、`en` 输出英文。写在哪一个位置都行。
+`-l` 用来指定语言，`zh` 中文、`en` 英文。只有 `grade init` 必须带它；指定一次之后，
+语言会记进工作区的 `.grade/config.toml`，以后在那个工作区里直接 `grade` 就行。
+
+```toml
+# .grade/config.toml
+language = "zh"
+```
+
+想换语言就改这个文件，或者临时用 `grade -l en` 覆盖单次运行（不会改动配置文件）。
+
+从旧版本升级过来的工作区里没有这个文件，第一次运行时会自动补上，并提示一句。
+补的时候优先用 `init` 当时记录的语言，没有就按系统语言 `$LANG` 猜，都没有就是英文。
 
 
 `grade init` 时选的语言会被记进工作区，之后在里面敲 `bun grade` 或 `./grade`

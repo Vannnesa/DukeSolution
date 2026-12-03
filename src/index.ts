@@ -59,6 +59,7 @@ import {
 } from "./workspace.ts";
 import type { AssignmentConfig, CaseResult } from "./types.ts";
 import { LANGS, isLang, messagesFor, type Lang, type Messages } from "./i18n.ts";
+import { configPath as workspaceConfigPath, resolveLanguage } from "./settings.ts";
 
 /**
  * The catalog for the language chosen by `-l`. Set once, right after argument
@@ -66,6 +67,8 @@ import { LANGS, isLang, messagesFor, type Lang, type Messages } from "./i18n.ts"
  * every output site from having to thread a parameter through.
  */
 let M: Messages = messagesFor("en");
+/** Set when a workspace config had to be written; printed once by doGrade. */
+let pendingLangNote: string | null = null;
 
 type Command =
   | "grade"
@@ -208,12 +211,29 @@ function fail(message: string, code = 2, lang?: Lang): never {
 async function main(): Promise<number> {
   const args = parseArgs(process.argv.slice(2));
 
-  // `-l` is required for everything that prints. Help and version are exempt so
-  // that a lost user can discover the flag in the first place.
-  if (!args.lang && !["help", "version"].includes(args.command)) {
-    fail(messagesFor("en").missingLang + "\n\n  grade --help\n", 2, "en");
+  // The language comes from the workspace config, with `-l` as a one-off
+  // override. `init` still insists on `-l` because it is creating that config;
+  // every other command works in a workspace that already has one, including
+  // workspaces made before this feature existed.
+  const wsForLang = peekWorkspace(args);
+  const resolvedLang = resolveLanguage({
+    flag: args.lang,
+    workspace: wsForLang,
+    stateLang: wsForLang ? (await readState(wsForLang))?.lang : undefined,
+  });
+  M = messagesFor(resolvedLang.lang);
+
+  if (args.command === "init" && !args.lang && !resolvedLang.migrated) {
+    fail(M.missingLang, 2, resolvedLang.lang);
   }
-  M = messagesFor(args.lang ?? "en");
+
+  // Tell a migrating user once, so a suddenly-Chinese response is explained.
+  pendingLangNote =
+    resolvedLang.migrated && resolvedLang.source !== "flag"
+      ? resolvedLang.lang === "zh"
+        ? `（已为这个工作区记录语言偏好：中文。配置文件：${workspaceConfigPath(wsForLang!)}\n  想改成 English 就把 language 改成 \"en\"）`
+        : `(Recorded this workspace's language as English in ${workspaceConfigPath(wsForLang!)}.\n  Set language = \"zh\" there for Chinese.)`
+      : null;
 
   const root = packageRoot();
 
@@ -440,6 +460,20 @@ async function doDoctor(): Promise<number> {
   return bad.length === 0 ? 0 : 1;
 }
 
+/** Best guess at the workspace before the assignment is resolved. */
+function peekWorkspace(args: Args): string | null {
+  if (args.workspace) return path.resolve(args.workspace);
+  const fromEnv = process.env[ENV_WORKSPACE];
+  if (fromEnv) return path.resolve(fromEnv);
+  let dir = path.resolve(process.cwd());
+  for (;;) {
+    if (existsSync(path.join(dir, ".grade"))) return dir;
+    const parent = path.dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
+  }
+}
+
 function resolveWorkspace(args: Args): string | null {
   if (args.workspace) return path.resolve(args.workspace);
   const fromEnv = process.env[ENV_WORKSPACE];
@@ -482,6 +516,8 @@ async function doGrade(root: string, args: Args): Promise<number> {
     if (err instanceof ConfigError) fail(err.message);
     throw err;
   }
+
+  if (pendingLangNote && !args.quiet) process.stdout.write(`${pendingLangNote}\n\n`);
 
   if (args.explain) {
     process.stdout.write(`# ${path.relative(root, configFile(root, id))}\n`);
