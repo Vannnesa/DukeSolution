@@ -176,12 +176,9 @@ export interface Messages {
 
   // upgrade
   upgradeHeader(ws: string): string;
-  upgradeWouldAdd(id: string, n: number): string;
-  upgradeWouldAddFile(file: string): string;
-  upgradeRepairLaunchers: string;
-  upgradeWriteConfig(lang: string): string;
+  upgradeStep(title: string): string;
   upgradeNothing: string;
-  upgradeDone(added: number, repaired: boolean): string;
+  upgradeDone(steps: number): string;
   upgradeDryRun: string;
   upgradeNoWorkspace: string;
   upgradeLangHint(file: string, lang: string): string;
@@ -272,13 +269,9 @@ const EN: Messages = {
   uninstallNothing: (shim) => `Nothing to remove at ${shim}`,
 
   upgradeHeader: (ws) => `Upgrading workspace ${ws}`,
-  upgradeWouldAdd: (id, n) => `  ${id}: ${n} file(s) to add from the current template`,
-  upgradeWouldAddFile: (f) => `      + ${f}`,
-  upgradeRepairLaunchers: "  launchers (package.json, ./grade) are out of date",
-  upgradeWriteConfig: (lang) => `  language config will be written as "${lang}"`,
-  upgradeNothing: "  nothing to do, this workspace is already up to date",
-  upgradeDone: (n, repaired) =>
-    `Upgraded: ${n} file(s) added${repaired ? ", launchers rewritten" : ""}. Progress untouched.`,
+  upgradeStep: (title) => `  ${title}:`,
+  upgradeNothing: "nothing to do, this workspace is already up to date",
+  upgradeDone: (n) => `Upgraded (${n} step(s) applied). Progress untouched.`,
   upgradeDryRun: "Dry run: nothing was written.",
   upgradeNoWorkspace: "no workspace found above this directory; pass --workspace <dir>",
   upgradeLangHint: (file, lang) =>
@@ -373,12 +366,9 @@ const ZH: Messages = {
   uninstallNothing: (shim) => `${shim} 处没有可删除的内容`,
 
   upgradeHeader: (ws) => `正在升级工作区 ${ws}`,
-  upgradeWouldAdd: (id, n) => `  ${id}：将补入 ${n} 个文件`,
-  upgradeWouldAddFile: (f) => `      + ${f}`,
-  upgradeRepairLaunchers: "  启动器（package.json、./grade）已过时，将重写",
-  upgradeWriteConfig: (lang) => `  语言配置将写入 "${lang}"`,
-  upgradeNothing: "  无需改动，这个工作区已经是最新的",
-  upgradeDone: (n, repaired) => `升级完成：补入 ${n} 个文件${repaired ? "，启动器已重写" : ""}。进度未受影响。`,
+  upgradeStep: (title) => `  ${title}：`,
+  upgradeNothing: "无需改动，这个工作区已经是最新的",
+  upgradeDone: (n) => `升级完成（执行了 ${n} 个步骤）。进度未受影响。`,
   upgradeDryRun: "这是预演，没有写入任何内容。",
   upgradeNoWorkspace: "当前目录往上没有找到工作区，请用 --workspace <目录> 指定",
   upgradeLangHint: (file, lang) =>

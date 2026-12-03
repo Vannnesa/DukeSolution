@@ -35,7 +35,8 @@ import {
   shellRcFile,
   uninstallCommand,
 } from "./install.ts";
-import { applyUpgrade, planUpgrade } from "./upgrade.ts";
+import { UpgradeError, upgradeContext } from "./upgrade.ts";
+import { applyMigrations, planMigrations } from "./migrations/index.ts";
 import {
   RebuildError,
   allIds,
@@ -460,31 +461,34 @@ async function doRebuild(root: string, args: Args): Promise<number> {
   return 0;
 }
 
-/** `grade upgrade` / `grade --upgrade`. */
+/**
+ * `grade upgrade` / `grade --upgrade`.
+ *
+ * The command itself does no work: it resolves the workspace, asks the
+ * migration registry what applies, prints that, and hands over. Every actual
+ * change is a migration object in `src/migrations/`.
+ */
 async function doUpgrade(root: string, args: Args): Promise<number> {
   const workspace = resolveWorkspace(args);
   if (!workspace) fail(M.upgradeNoWorkspace, 2, args.lang);
 
-  const plan = await planUpgrade(root, workspace, { lang: resolvedLangCode });
-  process.stdout.write(`${M.upgradeHeader(workspace)}\n`);
+  let planned;
+  try {
+    planned = await planMigrations(await upgradeContext(root, workspace, { lang: resolvedLangCode, dryRun: args.dryRun }));
+  } catch (err) {
+    if (err instanceof UpgradeError) fail(err.message, 2, args.lang);
+    throw err;
+  }
 
-  let any = false;
-  for (const group of plan.additions) {
-    any = true;
-    process.stdout.write(`${M.upgradeWouldAdd(group.id, group.files.length)}\n`);
-    for (const f of group.files) process.stdout.write(`${M.upgradeWouldAddFile(f)}\n`);
-  }
-  if (plan.repairLaunchers) {
-    any = true;
-    process.stdout.write(`${M.upgradeRepairLaunchers}\n`);
-  }
-  if (plan.writeConfig) {
-    any = true;
-    process.stdout.write(`${M.upgradeWriteConfig(plan.lang)}\n`);
-  }
-  if (!any) {
+  process.stdout.write(`${M.upgradeHeader(planned.workspace)}\n`);
+  if (planned.upToDate) {
     process.stdout.write(`${M.upgradeNothing}\n`);
     return 0;
+  }
+
+  for (const step of planned.steps) {
+    process.stdout.write(`${M.upgradeStep(step.title)}\n`);
+    for (const line of step.details) process.stdout.write(`    ${line}\n`);
   }
 
   if (args.dryRun) {
@@ -492,11 +496,11 @@ async function doUpgrade(root: string, args: Args): Promise<number> {
     return 0;
   }
 
-  const { added } = await applyUpgrade(root, plan);
-  process.stdout.write(`\n${M.upgradeDone(added, plan.repairLaunchers || plan.writeConfig)}\n`);
-  if (plan.writeConfig) {
-    process.stdout.write(`${M.upgradeLangHint(path.join(workspace, ".grade", "config.toml"), plan.lang)}\n`);
-  }
+  const outcome = await applyMigrations(
+    await upgradeContext(root, planned.workspace, { lang: resolvedLangCode }),
+  );
+  process.stdout.write(`\n${M.upgradeDone(outcome.applied.length)}\n`);
+  process.stdout.write(`${M.upgradeLangHint(path.join(planned.workspace, ".grade", "config.toml"), resolvedLangCode)}\n`);
   return 0;
 }
 

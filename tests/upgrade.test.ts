@@ -36,11 +36,13 @@ describe("planUpgrade", () => {
     const sb = await fixture();
     try {
       const plan = await planUpgrade(sb.root, sb.ws);
-      expect(plan.present).toEqual(["01_a"]);
-      expect(plan.additions).toHaveLength(1);
-      expect(plan.additions[0]!.files).toEqual(["NEW.md"]);
-      expect(plan.repairLaunchers).toBe(true);
-      expect(plan.writeConfig).toBe(true);
+      expect(plan.upToDate).toBe(false);
+      const ids = plan.steps.map((x) => x.id);
+      expect(ids).toContain("launchers");
+      expect(ids).toContain("language-config");
+      expect(ids).toContain("template-files");
+      const files = plan.steps.find((x) => x.id === "template-files")!;
+      expect(files.details.join("\n")).toContain("NEW.md");
     } finally {
       await sb.cleanup();
     }
@@ -124,6 +126,54 @@ describe("upgrade needs no arguments", () => {
       expect(r.exitCode).toBe(0);
       expect(existsSync(path.join(sb.ws, ".grade", "config.toml"))).toBe(true);
       expect(r.stdout).toContain("config.toml");
+    } finally {
+      await sb.cleanup();
+    }
+  });
+});
+
+describe("migration registry", () => {
+  test("every migration is a well-formed, independent object", async () => {
+    const { MIGRATIONS } = await import("../src/migrations/index.ts");
+    expect(MIGRATIONS.length).toBeGreaterThan(0);
+    const ids = new Set<string>();
+    for (const m of MIGRATIONS) {
+      expect(typeof m.id).toBe("string");
+      expect(m.id.length).toBeGreaterThan(0);
+      expect(ids.has(m.id)).toBe(false); // ids are unique
+      ids.add(m.id);
+      expect(typeof m.title).toBe("string");
+      expect(typeof m.needs).toBe("function");
+      expect(typeof m.describe).toBe("function");
+      expect(typeof m.apply).toBe("function");
+    }
+  });
+
+  test("an up-to-date workspace needs no migrations", async () => {
+    const sb = await makeSandbox();
+    try {
+      await writeConfig(sb.root, "01_a", { id: "01_a", type: "file_compare", file: "a.txt", expected: "a\n", next: null });
+      const tpl = path.join(sb.root, "data", "templates", "01_a");
+      await mkdir(tpl, { recursive: true });
+      await writeFile(path.join(tpl, "README"), "x\n");
+      await runCli(sb.root, ["init", sb.ws], sb.root);
+      const r = await runCli(sb.root, ["upgrade"], sb.ws);
+      expect(r.stdout).toContain("already up to date");
+    } finally {
+      await sb.cleanup();
+    }
+  });
+
+  test("each migration reports its own details", async () => {
+    const sb = await fixture();
+    try {
+      const plan = await planUpgrade(sb.root, sb.ws);
+      // The report is grouped by migration, not by a hardcoded list.
+      for (const step of plan.steps) {
+        expect(step.title.length).toBeGreaterThan(0);
+        expect(Array.isArray(step.details)).toBe(true);
+        expect(step.details.length).toBeGreaterThan(0);
+      }
     } finally {
       await sb.cleanup();
     }

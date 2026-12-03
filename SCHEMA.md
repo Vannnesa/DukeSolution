@@ -239,3 +239,37 @@ Three confidence levels are used in `notes`:
   engineering, and validated against at least one independent artifact.
 - **inferred** — reasoned from the README and the report structure but not
   directly observed. Always flagged, never silently assumed.
+
+---
+
+## Adding a migration
+
+`grade upgrade` is a registry, not a hardcoded list. Each step lives in
+`src/migrations/` and implements one interface:
+
+```ts
+interface Migration {
+  id: string;                                   // stable, recorded in the report
+  title: string;                                // shown as a group heading
+  needs(ctx): Promise<boolean>;                 // does this apply?
+  describe(ctx): Promise<string[]>;             // what would change
+  apply(ctx): Promise<void>;                    // do it; must be idempotent
+}
+```
+
+Then add it to `MIGRATIONS` in `src/migrations/index.ts`. Nothing else changes:
+`upgrade.ts` only builds the context and calls the runner, and `grade upgrade`
+prints whatever the registry reports.
+
+`needs()` runs on every invocation rather than being guarded by a version stamp,
+so a workspace that drifted — launchers hand-edited, a config deleted — gets
+repaired instead of being assumed fine. `apply()` must therefore be safe to run
+twice.
+
+Files, if a migration needs them, are rendered from `src/layout.ts` so that
+`init` and the migrations cannot disagree about what a workspace should contain.
+
+Steps that would slot in cleanly later: `state-schema` (rewriting
+`.grade/state.json` when its version changes), `directory-layout` (moving
+assignment folders if the naming scheme changes), `provided-objects` (clearing
+stale build products after a template changes).
